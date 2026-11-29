@@ -90,7 +90,18 @@ int test_wc_PKCS7_Init(void)
     EXPECT_DECLS;
 #if defined(HAVE_PKCS7)
     PKCS7* pkcs7 = NULL;
+    wc_PKCS7 stackPkcs7;
     void*  heap = NULL;
+
+    /* Simulate an uninitialized stack object whose isDynamic bit is set. */
+    XMEMSET(&stackPkcs7, 0xFF, sizeof(stackPkcs7));
+    ExpectIntEQ(wc_PKCS7_Init(&stackPkcs7, heap, testDevId), 0);
+    /* Init must not take ownership from indeterminate bytes. */
+    ExpectIntEQ(stackPkcs7.isDynamic, 0);
+    /* Clear the flag before freeing so the test never frees the stack
+     * object, even when the check above fails. */
+    stackPkcs7.isDynamic = 0;
+    wc_PKCS7_Free(&stackPkcs7);
 
     ExpectNotNull(pkcs7 = wc_PKCS7_New(heap, testDevId));
 
