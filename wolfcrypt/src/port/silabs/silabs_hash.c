@@ -178,13 +178,16 @@ int wc_InitSha_ex(wc_Sha* sha, void* heap, int devId)
     if (sha == NULL) {
         return BAD_FUNC_ARG;
     }
-#ifdef WOLFSSL_HASH_KEEP
-    sha->msg = NULL;
-    sha->used = 0;
-    sha->len = 0;
-#endif
+
+    /* Only the silabs context hashes, but Free reads the other fields,
+     * such as the kept message buffer. */
+    XMEMSET(sha, 0, sizeof(*sha));
+    sha->heap = heap;
+#ifdef WOLF_CRYPTO_CB
+    sha->devId = devId;
+#else
     (void)devId;
-    (void)heap;
+#endif
 
     return wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA);
 }
@@ -196,9 +199,16 @@ int wc_ShaUpdate(wc_Sha* sha, const byte* data, word32 len)
 
 int wc_ShaFinal(wc_Sha* sha, byte* hash)
 {
-    int ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA_DIGEST_SIZE);
+    int ret;
 
-    (void)wc_InitSha(sha);  /* reset state */
+    if (sha == NULL) {
+        return BAD_FUNC_ARG;
+    }
+
+    ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA_DIGEST_SIZE);
+
+    /* reset only the SE state; keep heap and any kept message buffer */
+    (void)wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA);
 
     return ret;
 }
@@ -212,8 +222,15 @@ int wc_InitSha256_ex(wc_Sha256* sha, void* heap, int devId)
         return BAD_FUNC_ARG;
     }
 
+    /* Only the silabs context hashes, but Free reads the other fields,
+     * such as the kept message buffer. */
+    XMEMSET(sha, 0, sizeof(*sha));
+    sha->heap = heap;
+#ifdef WOLF_CRYPTO_CB
+    sha->devId = devId;
+#else
     (void)devId;
-    (void)heap;
+#endif
 
     return wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA256);
 }
@@ -226,9 +243,16 @@ int wc_Sha256Update(wc_Sha256* sha, const byte* data, word32 len)
 
 int wc_Sha256Final(wc_Sha256* sha, byte* hash)
 {
-    int ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA256_DIGEST_SIZE);
+    int ret;
 
-    (void)wc_InitSha256(sha);  /* reset state */
+    if (sha == NULL) {
+        return BAD_FUNC_ARG;
+    }
+
+    ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA256_DIGEST_SIZE);
+
+    /* reset only the SE state; keep heap and any kept message buffer */
+    (void)wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA256);
 
     return ret;
 }
@@ -262,7 +286,13 @@ int wc_Sha224Update(wc_Sha224* sha, const byte* data, word32 len)
 
 int wc_Sha224Final(wc_Sha224* sha, byte* hash)
 {
-    int ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA224_DIGEST_SIZE);
+    int ret;
+
+    if (sha == NULL) {
+        return BAD_FUNC_ARG;
+    }
+
+    ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA224_DIGEST_SIZE);
 
     /* reset only the SE state; keep heap and any kept message buffer */
     (void)wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA224);
@@ -278,8 +308,15 @@ int wc_InitSha384_ex(wc_Sha384* sha, void* heap, int devId)
         return BAD_FUNC_ARG;
     }
 
+    /* Only the silabs context hashes, but Free reads the other fields,
+     * such as the kept message buffer. */
+    XMEMSET(sha, 0, sizeof(*sha));
+    sha->heap = heap;
+#ifdef WOLF_CRYPTO_CB
+    sha->devId = devId;
+#else
     (void)devId;
-    (void)heap;
+#endif
 
     return wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA384);
 }
@@ -292,9 +329,16 @@ int wc_Sha384Update(wc_Sha384* sha, const byte* data, word32 len)
 
 int wc_Sha384Final(wc_Sha384* sha, byte* hash)
 {
-    int ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA384_DIGEST_SIZE);
+    int ret;
 
-    (void)wc_InitSha384(sha);  /* reset state */
+    if (sha == NULL) {
+        return BAD_FUNC_ARG;
+    }
+
+    ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA384_DIGEST_SIZE);
+
+    /* reset only the SE state; keep heap and any kept message buffer */
+    (void)wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA384);
 
     return ret;
 }
@@ -308,8 +352,15 @@ int wc_InitSha512_ex(wc_Sha512* sha, void* heap, int devId)
         return BAD_FUNC_ARG;
     }
 
+    /* Only the silabs context hashes, but Free reads the other fields,
+     * such as the kept message buffer. */
+    XMEMSET(sha, 0, sizeof(*sha));
+    sha->heap = heap;
+#ifdef WOLF_CRYPTO_CB
+    sha->devId = devId;
+#else
     (void)devId;
-    (void)heap;
+#endif
 
     ret = wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA512);
 #if defined(WOLFSSL_SHA512_HASHTYPE)
@@ -328,9 +379,16 @@ int wc_Sha512Update(wc_Sha512* sha, const byte* data, word32 len)
 
 int wc_Sha512Final(wc_Sha512* sha, byte* hash)
 {
-    int ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA512_DIGEST_SIZE);
+    int ret;
 
-    (void)wc_InitSha512(sha);  /* reset state */
+    if (sha == NULL) {
+        return BAD_FUNC_ARG;
+    }
+
+    ret = wc_HashFinal_ex(&sha->silabsCtx, hash, WC_SHA512_DIGEST_SIZE);
+
+    /* reset only the SE state; keep heap and any kept message buffer */
+    (void)wc_silabs_se_hash_init(&sha->silabsCtx, WC_HASH_TYPE_SHA512);
 
     return ret;
 }
