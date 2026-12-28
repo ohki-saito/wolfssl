@@ -10231,6 +10231,13 @@ int test_dual_alg_pss_alt_sig(void)
         0x30, 0x0c, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02,
         0x05, 0x00
     };
+#ifdef WOLFSSL_SHA224
+    /* ecdsa-with-SHA224 and NULL, as older wolfSSL encoded it */
+    static const byte ecdsaSha224Null[] = {
+        0x30, 0x0c, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x01,
+        0x05, 0x00
+    };
+#endif
 #endif
     WOLFSSL_CERT_MANAGER* cm = NULL;
     WC_RNG rng;
@@ -10296,6 +10303,10 @@ int test_dual_alg_pss_alt_sig(void)
             (int)sizeof(ecdsaNone), der), 0);
         ExpectIntEQ(test_dual_alg_pss_alg(key, &rng, ecdsaNull,
             (int)sizeof(ecdsaNull), der), DUAL_ALG_ECDSA_NULL_RET);
+    #ifdef WOLFSSL_SHA224
+        ExpectIntEQ(test_dual_alg_pss_alg(key, &rng, ecdsaSha224Null,
+            (int)sizeof(ecdsaSha224Null), der), 0);
+    #endif
     #endif
     }
 
