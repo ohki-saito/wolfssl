@@ -7602,6 +7602,126 @@ int test_wc_ParseCert_ecdsa_legacy_null_params(void)
         ExpectIntEQ(decoded.signatureOID, certs[i].sigType);
         wc_FreeDecodedCert(&decoded);
     }
+#ifdef WOLFSSL_SHA224
+    /* Change both OIDs to ecdsa-with-SHA256, which older wolfSSL never
+     * encoded with a NULL: that NULL is still rejected. */
+    {
+        /* ecdsa-with-SHA224 with a NULL */
+        static const byte sha224NullAlg[] = {
+            0x30, 0x0c, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03,
+            0x01, 0x05, 0x00
+        };
+        byte cert[sizeof(certSha224)];
+        int  swapped = 0;
+
+        XMEMCPY(cert, certSha224, sizeof(cert));
+        for (i = 0; i + (int)sizeof(sha224NullAlg) <= (int)sizeof(cert);
+                i++) {
+            if (XMEMCMP(cert + i, sha224NullAlg, sizeof(sha224NullAlg)) == 0) {
+                cert[i + 11] = 0x02;
+                swapped++;
+            }
+        }
+        ExpectIntEQ(swapped, 2);
+        wc_InitDecodedCert(&decoded, cert, (word32)sizeof(cert), HEAP_HINT);
+        ExpectIntEQ(wc_ParseCert(&decoded, CERT_TYPE, NO_VERIFY, NULL),
+            WC_NO_ERR_TRACE(ASN_PARSE_E));
+        wc_FreeDecodedCert(&decoded);
+    }
+#endif
+#endif
+    return EXPECT_RESULT();
+}
+
+/* ParseX509Acert() must accept the NULL that older wolfSSL versions put after
+ * the legacy ECDSA OIDs, and still reject a NULL after other OIDs that take no
+ * parameters. wolfSSL can't make attribute certs, so take acert_ietf.pem and
+ * swap its sha256WithRSAEncryption AlgorithmIdentifiers for ones of the same
+ * length. ParseX509Acert() does not check the signature. */
+#if !defined(NO_ASN) && !defined(NO_CERTS) && defined(WOLFSSL_ACERT) && \
+    !defined(NO_FILESYSTEM) && defined(HAVE_ECC) && defined(WOLFSSL_SHA3) && \
+    !defined(WOLFSSL_NOSHA3_256)
+static int test_acert_parse_with_sigalg(const byte* der, word32 derSz,
+    const byte* sigAlg, word32 sigAlgSz, int* sigOID)
+{
+    /* sha256WithRSAEncryption with a NULL parameter. */
+    static const byte rsaAlg[] = {
+        0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01,
+        0x0b, 0x05, 0x00
+    };
+    DecodedAcert acert;
+    byte*        buf = NULL;
+    word32       i;
+    int          swapped = 0;
+    int          ret;
+
+    if (sigAlgSz != (word32)sizeof(rsaAlg)) {
+        return BAD_FUNC_ARG;
+    }
+    buf = (byte*)XMALLOC(derSz, HEAP_HINT, DYNAMIC_TYPE_TMP_BUFFER);
+    if (buf == NULL) {
+        return MEMORY_E;
+    }
+    XMEMCPY(buf, der, derSz);
+    /* tbs signature and the outer signatureAlgorithm */
+    for (i = 0; i + sizeof(rsaAlg) <= derSz; i++) {
+        if (XMEMCMP(buf + i, rsaAlg, sizeof(rsaAlg)) == 0) {
+            XMEMCPY(buf + i, sigAlg, sigAlgSz);
+            swapped++;
+        }
+    }
+    if (swapped != 2) {
+        XFREE(buf, HEAP_HINT, DYNAMIC_TYPE_TMP_BUFFER);
+        return BAD_STATE_E;
+    }
+    wc_InitDecodedAcert(&acert, buf, derSz, HEAP_HINT);
+    ret = wc_ParseX509Acert(&acert, NO_VERIFY);
+    *sigOID = (int)acert.signatureOID;
+    wc_FreeDecodedAcert(&acert);
+    XFREE(buf, HEAP_HINT, DYNAMIC_TYPE_TMP_BUFFER);
+    return ret;
+}
+#endif
+
+int test_wc_ParseX509Acert_ecdsa_legacy_null_params(void)
+{
+    EXPECT_DECLS;
+#if !defined(NO_ASN) && !defined(NO_CERTS) && defined(WOLFSSL_ACERT) && \
+    !defined(NO_FILESYSTEM) && defined(HAVE_ECC) && defined(WOLFSSL_SHA3) && \
+    !defined(WOLFSSL_NOSHA3_256)
+    /* id-ecdsa-with-sha3-256 with a NULL, as older wolfSSL encoded it. */
+    static const byte ecdsaSha3NullAlg[] = {
+        0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03,
+        0x0a, 0x05, 0x00
+    };
+#if defined(WOLFSSL_HAVE_MLDSA) && !defined(WOLFSSL_MLDSA_FIPS204_DRAFT)
+    /* id-ml-dsa-44 with a NULL: no parameters allowed, and not legacy. */
+    static const byte mldsaNullAlg[] = {
+        0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03,
+        0x11, 0x05, 0x00
+    };
+#endif
+    DerBuffer* der = NULL;
+    byte*      pem = NULL;
+    size_t     pemSz = 0;
+    int        sigOID = 0;
+
+    ExpectIntEQ(load_file("certs/acert/acert_ietf.pem", &pem, &pemSz), 0);
+    ExpectIntEQ(wc_PemToDer(pem, (long)pemSz, ACERT_TYPE, &der, HEAP_HINT,
+        NULL, NULL), 0);
+    if (EXPECT_SUCCESS()) {
+        ExpectIntEQ(test_acert_parse_with_sigalg(der->buffer, der->length,
+            ecdsaSha3NullAlg, (word32)sizeof(ecdsaSha3NullAlg), &sigOID), 0);
+        ExpectIntEQ(sigOID, CTC_SHA3_256wECDSA);
+    #if defined(WOLFSSL_HAVE_MLDSA) && !defined(WOLFSSL_MLDSA_FIPS204_DRAFT)
+        ExpectIntEQ(test_acert_parse_with_sigalg(der->buffer, der->length,
+            mldsaNullAlg, (word32)sizeof(mldsaNullAlg), &sigOID),
+            WC_NO_ERR_TRACE(ASN_PARSE_E));
+    #endif
+    }
+
+    wc_FreeDer(&der);
+    XFREE(pem, NULL, DYNAMIC_TYPE_TMP_BUFFER);
 #endif
     return EXPECT_RESULT();
 }
